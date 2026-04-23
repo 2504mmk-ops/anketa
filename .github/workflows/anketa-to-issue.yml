@@ -1,0 +1,63 @@
+name: Create Issue from Anketa
+
+on:
+  repository_dispatch:
+    types: [new_anketa]
+
+jobs:
+  create-issue:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    
+    steps:
+      - name: Create Issue
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const data = context.payload.client_payload;
+            
+            const issueBody = `
+## 📬 Новая анкета СПК Экология
+
+### 🏛 Организация
+${data.orgName || 'Не указано'}
+
+### 📍 Адрес
+${data.address || 'Не указано'}
+
+### 📊 Типы программ
+${(data.programTypes || []).join(', ') || 'Не указано'}
+
+### 📚 Основные программы (Б1)
+${(data.blockB?.programs || []).map(p => `- ${p.level}: ${p.name} (${p.code})`).join('\n') || 'Нет данных'}
+
+### 📈 Приём/Выпуск (Б2)
+${JSON.stringify(data.blockB?.b2programs || [], null, 2)}
+
+### 👤 Контакт
+- ФИО: ${data.contact?.fio || '—'}
+- Email: ${data.contact?.email || '—'}
+- Телефон: ${data.contact?.phone || '—'}
+
+---
+
+**Время получения:** ${new Date().toLocaleString('ru-RU')}
+**Источник:** ${context.payload.source || 'web_form'}
+
+<details>
+<summary>📋 Полные данные (JSON)</summary>
+
+\`\`\`json
+${JSON.stringify(data, null, 2)}
+\`\`\`
+</details>
+            `;
+            
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `Анкета: ${data.orgName || 'Не указана организация'} (${new Date().toLocaleDateString('ru-RU')})`,
+              body: issueBody,
+              labels: ['anketa', 'new']
+            });
